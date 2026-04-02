@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Outstanding Report Generator — Surface Paints</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --ink:#0d1117;--ink2:#3b4252;--ink3:#6e7891;
+  --bg:#f4f5f7;--surface:#ffffff;--border:#e2e5ec;
+  --navy:#1b2a4a;--navy2:#243660;--navy3:#2e4480;
+  --gold:#c8882e;--gold2:#e8a84a;--gold3:#fdf0dc;
+  --emerald:#1a6b45;--emerald2:#e8f5ef;
+  --rose:#a52b2b;--rose2:#fdeaea;
+  --r:10px;--r2:6px;
+  --sh:0 2px 12px rgba(13,17,23,.07);
+  --sh2:0 6px 28px rgba(13,17,23,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;font-size:14px}
+
+.topbar{
+  background:var(--navy);padding:0 32px;height:58px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:200;
+  box-shadow:0 2px 20px rgba(0,0,0,.28);
+}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-icon{
+  width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+}
+.brand-name{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:#fff}
+.brand-sub{font-size:11px;color:rgba(255,255,255,.45);margin-top:1px}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.topbar-date{font-size:12px;color:rgba(255,255,255,.5);background:rgba(255,255,255,.07);border-radius:5px;padding:5px 12px}
+.topbar-status{display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.55)}
+.sdot{width:7px;height:7px;border-radius:50%;background:#3a3a5a;display:inline-block;margin-right:3px;transition:background .3s}
+.sdot.ok{background:#2ecc71}
+
+.page{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+
+/* Upload cards */
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:20px}
+@media(max-width:660px){.upload-grid{grid-template-columns:1fr}}
+.ucard{background:var(--surface);border-radius:var(--r);border:1.5px solid var(--border);box-shadow:var(--sh);overflow:hidden;transition:border-color .2s}
+.ucard.done{border-color:#2ecc71}
+.ucard-head{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border);background:#fafbfc}
+.step-pill{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;background:var(--navy);color:#fff;border-radius:20px;padding:3px 10px}
+.ucard.done .step-pill{background:var(--emerald)}
+.ucard-title{font-size:14px;font-weight:600;color:var(--ink);flex:1}
+.check-icon{display:none;font-size:18px}
+.ucard.done .check-icon{display:block}
+.ucard-body{padding:18px}
+.ucard-desc{font-size:13px;color:var(--ink3);margin-bottom:16px;line-height:1.65}
+
+.dzone{border:2px dashed var(--border);border-radius:var(--r2);padding:26px 16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg);position:relative}
+.dzone:hover,.dzone.over{border-color:var(--gold);background:var(--gold3)}
+.dzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dzone-icon{font-size:30px;margin-bottom:7px}
+.dzone-label{font-size:13px;color:var(--ink3)}
+.dzone-label strong{color:var(--gold)}
+.dzone-hint{font-size:11px;color:var(--ink3);margin-top:3px;opacity:.65}
+
+.fpill{display:flex;align-items:center;gap:10px;background:var(--emerald2);border-radius:var(--r2);padding:11px 14px}
+.fpill-icon{font-size:20px}
+.fpill-name{font-size:13px;font-weight:600;color:var(--emerald);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.fpill-rows{font-size:11px;color:var(--emerald);opacity:.75;white-space:nowrap}
+.fpill-change{font-size:11px;color:var(--emerald);text-decoration:underline;cursor:pointer;background:none;border:none;flex-shrink:0}
+
+/* Control bar */
+.ctrl{background:var(--surface);border-radius:var(--r);border:1.5px solid var(--border);box-shadow:var(--sh);padding:16px 20px;display:none;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.ctrl.on{display:flex}
+.ctrl-label{font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap}
+.sp-sel{flex:1;min-width:210px;max-width:360px;padding:8px 13px;border-radius:var(--r2);border:1.5px solid var(--border);background:var(--bg);font-family:'Inter',sans-serif;font-size:13.5px;color:var(--ink);cursor:pointer}
+.sp-sel:focus{outline:none;border-color:var(--gold)}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 20px;border-radius:var(--r2);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
+.btn-navy{background:var(--navy);color:#fff}
+.btn-navy:hover{background:var(--navy3);transform:translateY(-1px);box-shadow:var(--sh)}
+.btn-navy:disabled{opacity:.38;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-gold{background:var(--gold);color:#fff}
+.btn-gold:hover{background:var(--gold2);color:var(--navy)}
+.btn-ghost{background:transparent;color:var(--navy);border:1.5px solid var(--border)}
+.btn-ghost:hover{background:var(--bg)}
+.btn-sm{padding:7px 14px;font-size:12px}
+.ctrl-meta{font-size:12px;color:var(--ink3);margin-left:auto}
+
+/* Warn */
+.warn{background:#fff8e6;border:1.5px solid #f0c842;border-radius:var(--r2);padding:11px 16px;font-size:13px;color:#7a5800;margin-bottom:14px;display:none}
+.warn.on{display:block}
+
+/* Report */
+.report{display:none}
+.report.on{display:block}
+.report-topbar{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:20px}
+.report-h{font-family:'Syne',sans-serif;font-size:23px;font-weight:700;color:var(--navy)}
+.report-by{font-size:12.5px;color:var(--ink3);margin-top:3px}
+.report-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* KPIs */
+.krow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+@media(max-width:680px){.krow{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--surface);border-radius:var(--r);border:1.5px solid var(--border);box-shadow:var(--sh);padding:17px 20px}
+.kpi.navy{border-left:3px solid var(--navy)}
+.kpi.gold{border-left:3px solid var(--gold)}
+.kpi.green{border-left:3px solid var(--emerald)}
+.kpi.rose{border-left:3px solid var(--rose)}
+.kpi-lbl{font-size:10.5px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--ink3);margin-bottom:7px}
+.kpi-val{font-family:'Syne',sans-serif;font-size:25px;font-weight:700;color:var(--navy)}
+.kpi-sub{font-size:11px;color:var(--ink3);margin-top:3px}
+
+/* Aging strip */
+.astrip{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:18px}
+@media(max-width:680px){.astrip{grid-template-columns:1fr 1fr}}
+.atile{border-radius:var(--r2);padding:13px 11px;text-align:center}
+.atile-lbl{font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px}
+.atile-amt{font-family:'Syne',sans-serif;font-size:16px;font-weight:700}
+.atile-cnt{font-size:10px;margin-top:3px;opacity:.75}
+
+/* Tabs */
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:7px 18px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;border:1.5px solid var(--border);background:var(--surface);color:var(--ink3);transition:all .15s}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* Table card */
+.tcard{background:var(--surface);border-radius:var(--r);border:1.5px solid var(--border);box-shadow:var(--sh);overflow:visible;margin-bottom:16px}
+.tcard-head{background:var(--navy);padding:13px 20px;display:flex;align-items:center;justify-content:space-between;border-radius:var(--r) var(--r) 0 0}
+.tcard-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:#fff}
+.tcard-badge{font-size:11px;color:rgba(255,255,255,.55);background:rgba(255,255,255,.1);border-radius:20px;padding:3px 10px}
+.tscroll{overflow-x:auto;border-radius:0 0 var(--r) var(--r)}
+
+/* col width hints */
+.col-amt{min-width:160px;width:160px}
+
+thead th{background:#f0f2f7;color:var(--navy);padding:10px 14px;text-align:left;font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;border-bottom:2px solid var(--border);white-space:nowrap}
+th.r,td.r{text-align:right}
+th.c,td.c{text-align:center}
+tbody td{padding:9px 14px;border-bottom:1px solid #f0f2f6;color:var(--ink);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#fafbff}
+.trow-total td{background:var(--navy)!important;color:#fff!important;font-weight:700;border-bottom:none!important;white-space:nowrap}
+.trow-total td.r{color:var(--gold2)!important}
+table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+thead th,tbody td{overflow:hidden;text-overflow:ellipsis}
+/* Amount cells must never clip */
+th.r,td.r{text-align:right;overflow:visible;white-space:nowrap}
+
+.abadge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:10.5px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.a0{background:#d4edda;color:#1a5c31}
+.a1{background:#fff3cd;color:#856404}
+.a2{background:#ffe0b2;color:#7a3a00}
+.a3{background:#ffd0d0;color:#7a1515}
+.a4{background:#c0392b;color:#fff}
+
+.toast{position:fixed;bottom:22px;right:22px;z-index:999;background:var(--navy);color:#fff;border-radius:var(--r2);padding:11px 18px;font-size:13px;font-weight:500;box-shadow:var(--sh2);opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;max-width:300px}
+.toast.on{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">🎨</div>
+    <div>
+      <div class="brand-name">Outstanding Report Generator</div>
+      <div class="brand-sub">Surface Paints Pvt. Ltd.</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="topbar-status">
+      <span class="sdot" id="d1"></span>Bills &nbsp;
+      <span class="sdot" id="d2"></span>Salesperson
+    </div>
+    <div class="topbar-date" id="topDate"></div>
+  </div>
+</div>
+
+<div class="page">
+
+  <div class="upload-grid">
+    <!-- Card 1 -->
+    <div class="ucard" id="c1">
+      <div class="ucard-head">
+        <span class="step-pill">Step 1</span>
+        <span class="ucard-title">Bills Receivable Master</span>
+        <span class="check-icon">✅</span>
+      </div>
+      <div class="ucard-body">
+        <p class="ucard-desc">Upload the <strong>Bills Receivable</strong> Excel sheet — the master file with all pending bills across all parties (Surface Paints standard format).</p>
+        <div class="dzone" id="dz1">
+          <input type="file" id="f1" accept=".xlsx,.xls"/>
+          <div class="dzone-icon">📊</div>
+          <div class="dzone-label">Drag & drop or <strong>click to browse</strong></div>
+          <div class="dzone-hint">.xlsx · .xls</div>
+        </div>
+        <div class="fpill" id="p1" style="display:none">
+          <span class="fpill-icon">📋</span>
+          <div style="flex:1;min-width:0">
+            <div class="fpill-name" id="p1n"></div>
+            <div class="fpill-rows" id="p1r"></div>
+          </div>
+          <button class="fpill-change" onclick="reset1()">Change</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2 -->
+    <div class="ucard" id="c2">
+      <div class="ucard-head">
+        <span class="step-pill">Step 2</span>
+        <span class="ucard-title">Salesperson Group File</span>
+        <span class="check-icon">✅</span>
+      </div>
+      <div class="ucard-body">
+        <p class="ucard-desc">Upload the salesperson group Excel file. <strong>Each sheet = one salesperson</strong> (sheet name = their name). Party names start at row 16, column A.</p>
+        <div class="dzone" id="dz2">
+          <input type="file" id="f2" accept=".xlsx,.xls"/>
+          <div class="dzone-icon">👤</div>
+          <div class="dzone-label">Drag & drop or <strong>click to browse</strong></div>
+          <div class="dzone-hint">Multiple sheets supported · .xlsx · .xls</div>
+        </div>
+        <div class="fpill" id="p2" style="display:none">
+          <span class="fpill-icon">👥</span>
+          <div style="flex:1;min-width:0">
+            <div class="fpill-name" id="p2n"></div>
+            <div class="fpill-rows" id="p2r"></div>
+          </div>
+          <button class="fpill-change" onclick="reset2()">Change</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Control bar -->
+  <div class="ctrl" id="ctrl">
+    <span class="ctrl-label">Salesperson:</span>
+    <select class="sp-sel" id="spSel" onchange="onSelChange()">
+      <option value="">— Select salesperson —</option>
+    </select>
+    <button class="btn btn-navy" id="genBtn" onclick="generate()" disabled>⚡ Generate Report</button>
+    <span class="ctrl-meta" id="ctrlMeta"></span>
+  </div>
+
+  <div class="warn" id="warnBar"></div>
+
+  <!-- Report -->
+  <div class="report" id="rep">
+    <div class="report-topbar">
+      <div>
+        <div class="report-h" id="rH"></div>
+        <div class="report-by" id="rB"></div>
+      </div>
+      <div class="report-acts">
+        <button class="btn btn-ghost btn-sm" onclick="dlXL()">📥 Excel</button>
+        <button class="btn btn-gold btn-sm" onclick="dlPDF()">📄 PDF</button>
+      </div>
+    </div>
+
+    <div class="krow">
+      <div class="kpi navy"><div class="kpi-lbl">Total Outstanding</div><div class="kpi-val" id="k1"></div><div class="kpi-sub">Rupees</div></div>
+      <div class="kpi gold"><div class="kpi-lbl">Parties</div><div class="kpi-val" id="k2"></div><div class="kpi-sub">under this salesperson</div></div>
+      <div class="kpi green"><div class="kpi-lbl">Pending Bills</div><div class="kpi-val" id="k3"></div><div class="kpi-sub">invoices outstanding</div></div>
+      <div class="kpi rose"><div class="kpi-lbl">90+ Days Overdue</div><div class="kpi-val" id="k4"></div><div class="kpi-sub">need follow-up</div></div>
+    </div>
+
+    <div class="astrip" id="astrip"></div>
+
+    <div class="tabs">
+      <div class="tab on" id="tab1" onclick="switchTab(1)">📊 Party Summary</div>
+      <div class="tab" id="tab2" onclick="switchTab(2)">📋 Bill-wise Detail</div>
+    </div>
+
+    <div class="tcard" id="tS">
+      <div class="tcard-head"><span class="tcard-title">Outstanding by Party</span><span class="tcard-badge" id="bS"></span></div>
+      <div class="tscroll"><table id="tbS"></table></div>
+    </div>
+
+    <div class="tcard" id="tD" style="display:none">
+      <div class="tcard-head"><span class="tcard-title">Bill-wise Detail</span><span class="tcard-badge" id="bD"></span></div>
+      <div class="tscroll"><table id="tbD"></table></div>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── STATE ─────────────────────────────── */
+let BILLS  = null;
+let GROUPS = null;
+let RDATA  = null;
+const TODAY = new Date();  // always uses real current date
+
+document.getElementById('topDate').textContent =
+  TODAY.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+
+/* ── DROP ZONES ────────────────────────── */
+function setupDZ(dzId, inpId, fn){
+  const dz = document.getElementById(dzId), inp = document.getElementById(inpId);
+  dz.addEventListener('dragover', e=>{e.preventDefault();dz.classList.add('over')});
+  dz.addEventListener('dragleave', ()=>dz.classList.remove('over'));
+  dz.addEventListener('drop', e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])fn(e.dataTransfer.files[0])});
+  inp.addEventListener('change', e=>{if(e.target.files[0])fn(e.target.files[0])});
+}
+function readWB(file, cb){
+  const r=new FileReader();
+  r.onload=e=>cb(XLSX.read(e.target.result,{type:'array',cellDates:true}));
+  r.readAsArrayBuffer(file);
+}
+setupDZ('dz1','f1',parseBills);
+setupDZ('dz2','f2',parseSP);
+
+/* ── BILLS PARSER ──────────────────────────────────────────────
+   Surface Paints Bills Receivable format:
+   - Rows 0-12: header / title / column-label rows
+   - Row 13 onwards: actual bill data
+     Col 0 = Bill Date    (JS Date object, cellDates:true)
+     Col 1 = Ref No       (string, may contain _x000D_\n)
+     Col 2 = Party Name   (string)
+     Col 3 = Pending Amt  (number)
+     Col 4 = Due Date     (JS Date object)
+     Col 5 = Overdue Days (string or number)
+   - Last row: grand total — col 0 is null, skip it
+─────────────────────────────────────────────────────────────── */
+function parseBills(file){
+  toast('⏳ Reading Bills Receivable…');
+  readWB(file, wb=>{
+    const ws   = wb.Sheets[wb.SheetNames[0]];
+    // raw:true keeps native types; cellDates:true already done in readWB
+    const rows = XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+    BILLS = [];
+    for(let i=13; i<rows.length; i++){
+      const r = rows[i];
+      if(!r || r[0]===null || r[0]===undefined) continue; // skip total row
+
+      // Date — XLSX with cellDates:true gives Date objects
+      let date = r[0];
+      if(!(date instanceof Date)){
+        // Fallback: try parsing string
+        date = new Date(String(date));
+      }
+      if(!date || isNaN(date.getTime())) continue;
+
+      const party = String(r[2]||'').trim();
+      if(!party) continue;
+
+      const amt = parseFloat(String(r[3]||'0').replace(/[^0-9.-]/g,''));
+      if(!amt || amt<=0) continue;
+
+      const ref = String(r[1]||'').replace(/_x000D_\\n|_x000D_/g,'').trim();
+
+      let dueOn = r[4];
+      if(!(dueOn instanceof Date)) dueOn = new Date(String(dueOn||''));
+      if(!dueOn || isNaN(dueOn.getTime())) dueOn = new Date(date);
+
+      const overdue = parseInt(String(r[5]||'0'))||0;
+
+      BILLS.push({date, ref, party, pL:party.toLowerCase().trim(), amt, dueOn, overdue});
+    }
+
+    // Update UI
+    document.getElementById('dz1').style.display='none';
+    document.getElementById('p1').style.display='flex';
+    document.getElementById('p1n').textContent=file.name;
+    document.getElementById('p1r').textContent=`${BILLS.length} bill records`;
+    document.getElementById('c1').classList.add('done');
+    document.getElementById('d1').classList.add('ok');
+    checkReady();
+    toast(`✅ ${BILLS.length} bills loaded`);
+  });
+}
+
+/* ── SP GROUP PARSER ───────────────────────────────────────────
+   Salesperson Group format (one sheet per salesperson):
+   - Rows 0-7:  company header
+   - Row 8:     salesperson name (= sheet name)
+   - Rows 9-15: group labels / headers
+   - Row 16+:   party names (Col A), closing balance (Col B)
+   - Last row:  "Grand Total" — stop before it
+─────────────────────────────────────────────────────────────── */
+function parseSP(file){
+  toast('⏳ Reading salesperson groups…');
+  readWB(file, wb=>{
+    GROUPS = {};
+    for(const sn of wb.SheetNames){
+      const ws   = wb.Sheets[sn];
+      const rows = XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+      const parties = [];
+      for(let i=16; i<rows.length; i++){
+        const col0 = String(rows[i]?.[0]||'').trim();
+        if(!col0) continue;
+        if(col0.toLowerCase().startsWith('grand total')) break;
+        parties.push(col0);
+      }
+      if(parties.length>0) GROUPS[sn]=parties;
+    }
+
+    const names = Object.keys(GROUPS);
+    const total = names.reduce((s,n)=>s+GROUPS[n].length,0);
+
+    // Populate select
+    const sel = document.getElementById('spSel');
+    sel.innerHTML = '<option value="">— Select salesperson —</option>';
+    names.forEach(n=>{
+      const o=document.createElement('option');
+      o.value=n; o.textContent=`${n} (${GROUPS[n].length} parties)`; sel.appendChild(o);
+    });
+
+    document.getElementById('dz2').style.display='none';
+    document.getElementById('p2').style.display='flex';
+    document.getElementById('p2n').textContent=file.name;
+    document.getElementById('p2r').textContent=`${names.length} salesperson(s) · ${total} parties`;
+    document.getElementById('c2').classList.add('done');
+    document.getElementById('d2').classList.add('ok');
+    checkReady();
+    toast(`✅ ${names.length} salesperson(s) loaded`);
+  });
+}
+
+function reset1(){
+  BILLS=null;
+  document.getElementById('dz1').style.display='block';
+  document.getElementById('p1').style.display='none';
+  document.getElementById('f1').value='';
+  document.getElementById('c1').classList.remove('done');
+  document.getElementById('d1').classList.remove('ok');
+  checkReady(); hideRep();
+}
+function reset2(){
+  GROUPS=null;
+  document.getElementById('dz2').style.display='block';
+  document.getElementById('p2').style.display='none';
+  document.getElementById('f2').value='';
+  document.getElementById('c2').classList.remove('done');
+  document.getElementById('d2').classList.remove('ok');
+  checkReady(); hideRep();
+}
+
+function checkReady(){
+  const ok = BILLS&&GROUPS;
+  document.getElementById('ctrl').classList.toggle('on',ok);
+  if(ok){
+    const n=Object.keys(GROUPS).length, t=Object.values(GROUPS).reduce((s,v)=>s+v.length,0);
+    document.getElementById('ctrlMeta').textContent=`${BILLS.length} bills · ${n} salesperson(s) · ${t} parties`;
+  }
+}
+function onSelChange(){
+  document.getElementById('genBtn').disabled=!document.getElementById('spSel').value;
+  hideRep();
+}
+function hideRep(){ document.getElementById('rep').classList.remove('on'); }
+
+/* ── MATCHING ─────────────────────────────────────────────────
+   Match bills to salesperson's party list:
+   1. Exact case-insensitive match
+   2. Bill party name contains group party name (trimmed)
+   3. Group party name contains bill party name (trimmed)
+─────────────────────────────────────────────────────────────── */
+function matchBills(parties){
+  const keys = parties.map(p=>p.toLowerCase().trim());
+  return BILLS.filter(b=>keys.some(k=>k===b.pL || b.pL.includes(k) || k.includes(b.pL)));
+}
+
+/* ── GENERATE ──────────────────────────── */
+function generate(){
+  const spName = document.getElementById('spSel').value;
+  if(!spName||!BILLS||!GROUPS) return;
+
+  const parties = GROUPS[spName];
+  const bills   = matchBills(parties);
+
+  // Warn about parties with no bills
+  const matchedPL = new Set(bills.map(b=>b.pL));
+  const unmatched = parties.filter(p=>
+    !bills.some(b=>b.pL===p.toLowerCase().trim()||b.pL.includes(p.toLowerCase().trim())||p.toLowerCase().trim().includes(b.pL))
+  );
+  const wb = document.getElementById('warnBar');
+  if(unmatched.length>0){
+    wb.textContent=`⚠️ ${unmatched.length} parties had no pending bills in master file: ${unmatched.slice(0,4).join(', ')}${unmatched.length>4?' …':''}`;
+    wb.classList.add('on');
+  } else { wb.classList.remove('on'); }
+
+  if(bills.length===0){ toast('⚠️ No matching bills found for this salesperson'); return; }
+
+  // Build party-level summary
+  const pMap={};
+  for(const b of bills){ if(!pMap[b.party]) pMap[b.party]=[]; pMap[b.party].push(b); }
+
+  const summary = Object.entries(pMap).map(([name,bs])=>{
+    const total    = bs.reduce((s,b)=>s+b.amt,0);
+    const lastDate = new Date(Math.max(...bs.map(b=>b.date.getTime())));
+    const daysOut  = Math.max(0, Math.floor((TODAY-lastDate)/86400000));
+    return {name, bills:bs, total, lastDate, daysOut, count:bs.length};
+  })
+  .sort((a,b)=>b.daysOut-a.daysOut);
+
+  const filteredPartyNames = new Set(summary.map(p=>p.name));
+  const filteredBills = bills.filter(b=>filteredPartyNames.has(b.party));
+  RDATA={spName, summary, bills:filteredBills};
+  render(RDATA);
+  toast(`✅ Report ready for ${spName}`);
+}
+
+/* ── RENDER ────────────────────────────── */
+function ag(d){
+  if(d<=30)  return{l:'0-30 Days',  c:'a0',t:'#d4edda',tc:'#1a5c31'};
+  if(d<=60)  return{l:'31-60 Days', c:'a1',t:'#fff3cd',tc:'#856404'};
+  if(d<=90)  return{l:'61-90 Days', c:'a2',t:'#ffe0b2',tc:'#7a3a00'};
+  if(d<=180) return{l:'91-180 Days',c:'a3',t:'#ffd0d0',tc:'#7a1515'};
+  return            {l:'180+ Days', c:'a4',t:'#c0392b',tc:'#ffffff'};
+}
+const INR = n=>{
+  const rounded=Math.round(n);
+  // Format with Indian numbering system manually for reliability
+  const s=rounded.toString();
+  if(s.length<=3) return 'Rs. '+s;
+  const last3=s.slice(-3);
+  const rest=s.slice(0,-3);
+  const formatted=rest.replace(/\B(?=(\d{2})+(?!\d))/g,',')+','+last3;
+  return 'Rs. '+formatted;
+};
+const FD  = d=>(!d||isNaN(new Date(d)))?'—':new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+
+function render({spName,summary,bills}){
+  const total = summary.reduce((s,p)=>s+p.total,0);
+  const o90   = summary.filter(p=>p.daysOut>90).length;
+
+  document.getElementById('rH').textContent  = `${spName} — Outstanding Report`;
+  document.getElementById('rB').textContent  = `As on ${FD(TODAY)} · Surface Paints Pvt. Ltd. · ${summary.length} parties · ${bills.length} bills`;
+  document.getElementById('k1').textContent  = INR(total);
+  document.getElementById('k2').textContent  = summary.length;
+  document.getElementById('k3').textContent  = bills.length;
+  document.getElementById('k4').textContent  = o90;
+  document.getElementById('bS').textContent  = `${summary.length} parties`;
+  document.getElementById('bD').textContent  = `${bills.length} bills`;
+
+  // Aging strip
+  const BLbls=['0-30 Days','31-60 Days','61-90 Days','91-180 Days','180+ Days'];
+  const BAmts=[0,0,0,0,0], BCnt=[0,0,0,0,0];
+  const TCols=['#d4edda','#fff3cd','#ffe0b2','#ffd0d0','#c0392b'];
+  const TText=['#1a5c31','#856404','#7a3a00','#7a1515','#fff'];
+  summary.forEach(p=>{const i=p.daysOut<=30?0:p.daysOut<=60?1:p.daysOut<=90?2:p.daysOut<=180?3:4; BAmts[i]+=p.total; BCnt[i]++;});
+  document.getElementById('astrip').innerHTML=BLbls.map((l,i)=>`
+    <div class="atile" style="background:${TCols[i]};color:${TText[i]}">
+      <div class="atile-lbl">${l}</div>
+      <div class="atile-amt">${INR(BAmts[i])}</div>
+      <div class="atile-cnt">${BCnt[i]} part${BCnt[i]===1?'y':'ies'}</div>
+    </div>`).join('');
+
+  // Summary table
+  document.getElementById('tbS').innerHTML=`
+    <colgroup>
+      <col style="width:42px">
+      <col style="min-width:180px">
+      <col style="width:55px">
+      <col style="min-width:155px;width:155px">
+      <col style="min-width:130px;width:130px">
+      <col style="width:55px">
+      <col style="min-width:105px;width:105px">
+      <col style="min-width:110px;width:110px">
+    </colgroup>
+    <thead><tr>
+      <th class="c">#</th>
+      <th>Party Name</th>
+      <th class="c">Bills</th>
+      <th class="r" style="min-width:155px">Outstanding (Rs.)</th>
+      <th class="c">Last Credit Date</th>
+      <th class="c">Days</th>
+      <th class="c">Aging</th>
+      <th class="c">Status</th>
+    </tr></thead><tbody>
+    ${summary.map((p,i)=>{const a=ag(p.daysOut);const st=p.daysOut>90?'Follow Up':p.daysOut>60?'Monitor':'On Track';const stIcon=p.daysOut>90?'🔴':p.daysOut>60?'🟡':'🟢';
+      return`<tr>
+        <td class="c">${i+1}</td>
+        <td><strong>${p.name}</strong></td>
+        <td class="c">${p.count}</td>
+        <td class="r" style="min-width:155px;font-variant-numeric:tabular-nums"><strong>${INR(p.total)}</strong></td>
+        <td class="c">${FD(p.lastDate)}</td>
+        <td class="c"><strong>${p.daysOut}</strong></td>
+        <td class="c"><span class="abadge ${a.c}">${a.l}</span></td>
+        <td class="c" style="font-size:11.5px">${st} ${stIcon}</td>
+      </tr>`;}).join('')}
+    <tr class="trow-total">
+      <td colspan="2"><strong>GRAND TOTAL</strong></td>
+      <td class="c"><strong>${bills.length}</strong></td>
+      <td class="r" style="min-width:155px;font-variant-numeric:tabular-nums"><strong>${INR(total)}</strong></td>
+      <td></td><td></td><td></td><td></td>
+    </tr></tbody>`;
+
+  // Detail table
+  const srt=[...bills].sort((a,b)=>a.party.localeCompare(b.party)||a.date-b.date);
+  document.getElementById('tbD').innerHTML=`
+    <colgroup>
+      <col style="width:42px">
+      <col style="min-width:180px">
+      <col style="min-width:110px;width:110px">
+      <col style="min-width:130px">
+      <col style="min-width:155px;width:155px">
+      <col style="min-width:110px;width:110px">
+      <col style="min-width:100px;width:100px">
+    </colgroup>
+    <thead><tr>
+      <th class="c">#</th>
+      <th>Party Name</th>
+      <th class="c">Bill Date</th>
+      <th>Ref. No.</th>
+      <th class="r" style="min-width:155px">Pending Amt (Rs.)</th>
+      <th class="c">Due On</th>
+      <th class="c">Overdue Days</th>
+    </tr></thead><tbody>
+    ${srt.map((b,i)=>`<tr>
+      <td class="c">${i+1}</td>
+      <td>${b.party}</td>
+      <td class="c">${FD(b.date)}</td>
+      <td>${b.ref}</td>
+      <td class="r" style="min-width:155px;font-variant-numeric:tabular-nums"><strong>${INR(b.amt)}</strong></td>
+      <td class="c">${FD(b.dueOn)}</td>
+      <td class="c">${b.overdue||'—'}</td>
+    </tr>`).join('')}
+    <tr class="trow-total">
+      <td colspan="4"><strong>GRAND TOTAL</strong></td>
+      <td class="r" style="min-width:155px;font-variant-numeric:tabular-nums"><strong>${INR(total)}</strong></td>
+      <td></td><td></td>
+    </tr></tbody>`;
+
+  document.getElementById('rep').classList.add('on');
+  document.getElementById('rep').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ── TABS ──────────────────────────────── */
+function switchTab(n){
+  document.getElementById('tab1').classList.toggle('on',n===1);
+  document.getElementById('tab2').classList.toggle('on',n===2);
+  document.getElementById('tS').style.display=n===1?'block':'none';
+  document.getElementById('tD').style.display=n===2?'block':'none';
+}
+
+/* ── EXCEL DOWNLOAD ────────────────────── */
+function dlXL(){
+  if(!RDATA) return;
+  toast('⏳ Building Excel…');
+  const {spName,summary,bills}=RDATA;
+  const total=summary.reduce((s,p)=>s+p.total,0);
+  const wb=XLSX.utils.book_new();
+
+  const s1=[
+    ['SURFACE PAINTS PVT. LTD.'],
+    [`Outstanding Report — ${spName}`],
+    [`Report Date: ${FD(TODAY)}`],[],
+    ['S.No.','Party Name','No. of Bills','Outstanding Amount (Rs.)','Last Credit Date','Days Outstanding','Aging','Status'],
+  ];
+  summary.forEach((p,i)=>{
+    const a=ag(p.daysOut);
+    s1.push([i+1,p.name,p.count,p.total,FD(p.lastDate),p.daysOut,a.l,p.daysOut>90?'Follow Up':p.daysOut>60?'Monitor':'On Track']);
+  });
+  s1.push(['','GRAND TOTAL',bills.length,total,'','','','']);
+  const ws1=XLSX.utils.aoa_to_sheet(s1);
+  ws1['!cols']=[{wch:6},{wch:44},{wch:12},{wch:24},{wch:20},{wch:18},{wch:16},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Party Summary');
+
+  const s2=[
+    ['SURFACE PAINTS PVT. LTD.'],
+    [`Bill-wise Detail — ${spName}`],
+    [`As on: ${FD(TODAY)}`],[],
+    ['S.No.','Party Name','Bill Date','Ref. No.','Pending Amount (Rs.)','Due On','Overdue Days'],
+  ];
+  [...bills].sort((a,b)=>a.party.localeCompare(b.party)||a.date-b.date).forEach((b,i)=>{
+    s2.push([i+1,b.party,FD(b.date),b.ref,b.amt,FD(b.dueOn),b.overdue||'']);
+  });
+  s2.push(['','','','GRAND TOTAL',total,'','']);
+  const ws2=XLSX.utils.aoa_to_sheet(s2);
+  ws2['!cols']=[{wch:6},{wch:44},{wch:16},{wch:22},{wch:24},{wch:16},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Bill-wise Detail');
+
+  XLSX.writeFile(wb,`Outstanding_${spName.replace(/\s+/g,'_')}_${isoD()}.xlsx`);
+  toast('✅ Excel downloaded!');
+}
+
+/* ── PDF DOWNLOAD ──────────────────────── */
+function dlPDF(){
+  if(!RDATA) return;
+  toast('⏳ Building PDF…');
+  const {spName,summary,bills}=RDATA;
+  const total=summary.reduce((s,p)=>s+p.total,0);
+  const {jsPDF}=window.jspdf;
+
+  // A4 Portrait: 210mm x 297mm
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  const W=doc.internal.pageSize.getWidth();   // 210
+  const H=doc.internal.pageSize.getHeight();  // 297
+  const ML=8, MR=8; // left/right margin
+  const TW=W-ML-MR; // usable table width = 194mm
+
+  const NAVY=[27,42,74], GOLD=[200,136,46], WHITE=[255,255,255],
+        CREAM=[245,246,250], LGRAY=[240,242,247];
+
+  // ── Header band (used on every page) ────────────────────────
+  function hdr(titleLine){
+    // Dark navy bar full width
+    doc.setFillColor(...NAVY);
+    doc.rect(0,0,W,22,'F');
+    // Company name
+    doc.setTextColor(...WHITE);
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(12);
+    doc.text('SURFACE PAINTS PVT. LTD.',ML,9);
+    // Sub title
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(8);
+    doc.text(titleLine,ML,15.5);
+    // Right info
+    doc.setFontSize(7.5);
+    doc.text(`Salesperson: ${spName}   ·   As on: ${FD(TODAY)}`,W-MR,15.5,{align:'right'});
+    // Gold accent line under header
+    doc.setDrawColor(...GOLD);
+    doc.setLineWidth(0.6);
+    doc.line(0,22,W,22);
+  }
+
+  // ── KPI strip ───────────────────────────────────────────────
+  function kpiStrip(o90){
+    const stripH=18, y=22;
+    doc.setFillColor(...CREAM);
+    doc.rect(0,y,W,stripH,'F');
+    doc.setDrawColor(220,224,232);
+    doc.setLineWidth(0.3);
+    doc.line(0,y+stripH,W,y+stripH);
+
+    const kpis=[
+      ['TOTAL OUTSTANDING', INR(total)],
+      ['PARTIES',           String(summary.length)],
+      ['BILLS',             String(bills.length)],
+      ['90+ DAY OVERDUE',   String(o90)],
+    ];
+    const colW=W/4;
+    kpis.forEach(([lbl,val],i)=>{
+      const cx=i*colW+colW/2;
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(6);
+      doc.setTextColor(110,120,145);
+      doc.text(lbl,cx,y+6,{align:'center'});
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(10);
+      doc.setTextColor(...NAVY);
+      doc.text(val,cx,y+14,{align:'center'});
+      // divider between KPIs
+      if(i>0){
+        doc.setDrawColor(220,224,232);
+        doc.setLineWidth(0.3);
+        doc.line(i*colW,y+3,i*colW,y+stripH-3);
+      }
+    });
+  }
+
+  // ── Footer on every page ─────────────────────────────────────
+  function addFooter(){
+    const pg=doc.internal.getCurrentPageInfo().pageNumber;
+    const total_pages=doc.internal.getNumberOfPages ? doc.internal.getNumberOfPages() : pg;
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(160,165,180);
+    doc.line(ML,H-8,W-MR,H-8);
+    doc.text('SURFACE PAINTS PVT. LTD. — Confidential',ML,H-4);
+    doc.text(`Page ${pg}`,W-MR,H-4,{align:'right'});
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // PAGE 1 — Party Summary
+  // ══════════════════════════════════════════════════════════
+  const o90=summary.filter(p=>p.daysOut>90).length;
+  hdr(`Outstanding Receivables — ${spName}`);
+  kpiStrip(o90);
+
+  // Summary table rows
+  const sRows=summary.map((p,i)=>[
+    i+1,
+    p.name,
+    p.count,
+    INR(p.total),
+    FD(p.lastDate),
+    p.daysOut,
+    ag(p.daysOut).l,
+    p.daysOut>90?'Follow Up':p.daysOut>60?'Monitor':'On Track'
+  ]);
+  // Grand total as last row (tagged so didParseCell can style it)
+  sRows.push(['','GRAND TOTAL',bills.length,INR(total),'','','','']);
+
+  doc.autoTable({
+    startY: 42,
+    margin: {left:ML, right:MR, bottom:14},
+    tableWidth: TW,
+    head:[['#','Party Name','Bills','Outstanding (Rs.)','Last Credit Date','Days','Aging','Status']],
+    body: sRows,
+    theme: 'grid',
+    headStyles:{
+      fillColor: NAVY,
+      textColor: WHITE,
+      fontSize: 7.5,
+      fontStyle: 'bold',
+      halign: 'center',
+      cellPadding: {top:3,bottom:3,left:2,right:2},
+    },
+    bodyStyles:{
+      fontSize: 7.5,
+      textColor: [20,25,50],
+      cellPadding: {top:2.5,bottom:2.5,left:2,right:2},
+      overflow: 'linebreak',
+      minCellHeight: 8,
+    },
+    columnStyles:{
+      0:{halign:'center', cellWidth:7},
+      1:{cellWidth:52, overflow:'linebreak'},
+      2:{halign:'center', cellWidth:11},
+      3:{halign:'right',  cellWidth:30},
+      4:{halign:'center', cellWidth:24},
+      5:{halign:'center', cellWidth:11},
+      6:{halign:'center', cellWidth:28},
+      7:{halign:'center', cellWidth:31},
+    },
+    alternateRowStyles:{fillColor:[249,250,253]},
+    didParseCell(data){
+      const ri=data.row.index;
+      const isTotal=(ri===sRows.length-1);
+      if(isTotal){
+        data.cell.styles.fillColor=NAVY;
+        data.cell.styles.textColor=WHITE;
+        data.cell.styles.fontStyle='bold';
+        if(data.column.index===3) data.cell.styles.textColor=GOLD;
+      }
+      // Aging column colour
+      if(data.column.index===6 && !isTotal && data.section==='body'){
+        const d=summary[ri]?.daysOut;
+        if(d!==undefined){
+          data.cell.styles.fillColor=
+            d>180?[192,57,43]:d>90?[255,208,208]:d>60?[255,224,178]:d>30?[255,243,205]:[212,237,218];
+          data.cell.styles.textColor=
+            d>180?[255,255,255]:d>90?[122,21,21]:d>60?[122,58,0]:d>30?[133,100,4]:[26,92,49];
+          data.cell.styles.fontStyle='bold';
+        }
+      }
+    },
+    didDrawPage(data){
+      addFooter();
+      if(data.pageNumber>1){
+        hdr(`Outstanding Receivables — ${spName}`);
+      }
+    },
+  });
+
+  // ══════════════════════════════════════════════════════════
+  // Stamp footers on all pages now that total is known
+  const totalPages=doc.internal.getNumberOfPages();
+  for(let p=1;p<=totalPages;p++){
+    doc.setPage(p);
+    doc.setFont('helvetica','normal');
+    doc.setFontSize(6.5);
+    doc.setTextColor(160,165,180);
+    doc.text(`Page ${p} of ${totalPages}`,W-MR,H-4,{align:'right'});
+  }
+
+  doc.save(`Outstanding_${spName.replace(/\s+/g,'_')}_${isoD()}.pdf`);
+  toast('✅ PDF downloaded!');
+}
+
+/* ── UTILS ─────────────────────────────── */
+function isoD(){ return TODAY.toISOString().slice(0,10); }
+let _tt;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('on');
+  clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('on'),3200);
+}
+</script>
+</body>
+</html>
